@@ -1,3 +1,9 @@
 # Backend API
 fastapi==0.163.1
 uvicorn[standard]==0.54.0
+
+# Database
+sqlalchemy
+psycopg[binary]
+alembic
+python-dotenv
