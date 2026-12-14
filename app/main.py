@@ -1,33 +1,14 @@
-from fastapi import FastAPI,HTTPException
-from pydantic import BaseModel,Field,field_validator
-from typing import Literal
 
-from fastapi import Depends
+from fastapi import FastAPI, HTTPException, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from app.database import get_db
 from app.models import Incident
+from app.schemas import IncidentCreate, IncidentUpdate, IncidentResponse
+
 
 app = FastAPI()
-
-incidents = []
-
-
-class IncidentCreate(BaseModel):
-    service: str = Field(min_length=3, max_length=100)
-    error_code: int = Field(ge=400, le=599)
-    message: str = Field(min_length=10, max_length=1000)
-    severity: Literal["low", "medium", "high", "critical"]
-
-    @field_validator("service", mode="before")
-    @classmethod
-    def clean_service(cls, value):
-        return value.strip()
-
-
-class IncidentUpdate(BaseModel):
-    severity: Literal["low", "medium", "high", "critical"] | None = None
 
 
 @app.get("/")
@@ -37,13 +18,13 @@ def home():
     }
 
 
-@app.post("/incidents")
-def create_incident(incident: IncidentCreate, db: Session=Depends(get_db)):
+@app.post("/incidents", response_model=IncidentResponse)
+def create_incident(incident: IncidentCreate, db: Session = Depends(get_db)):
     new_incident = Incident(
-        service = incident.service,
-        error_code = incident.error_code,
-        message = incident.message,
-        severity = incident.severity
+        service=incident.service,
+        error_code=incident.error_code,
+        message=incident.message,
+        severity=incident.severity
     )
 
     db.add(new_incident)
@@ -52,16 +33,16 @@ def create_incident(incident: IncidentCreate, db: Session=Depends(get_db)):
     return new_incident
 
 
-@app.get("/incidents")
-def get_incidents(db:Session=Depends(get_db)):
+@app.get("/incidents", response_model=list[IncidentResponse])
+def get_incidents(db: Session = Depends(get_db)):
     statement = select(Incident)
     result = db.scalars(statement)
     records = result.all()
     return records
 
 
-@app.get("/incidents/{incident_id}")
-def get_incident(incident_id: int, db: Session=Depends(get_db)):
+@app.get("/incidents/{incident_id}", response_model=IncidentResponse)
+def get_incident(incident_id: int, db: Session = Depends(get_db)):
     statement = select(Incident).where(Incident.id == incident_id)
     incident = db.scalar(statement)
 
@@ -74,12 +55,12 @@ def get_incident(incident_id: int, db: Session=Depends(get_db)):
     )
 
 
-@app.patch("/incidents/{incident_id}")
-def update_incident(update: IncidentUpdate, incident_id: int, db:Session=Depends(get_db)):
-    statement = select(Incident).where(Incident.id==incident_id)
+@app.patch("/incidents/{incident_id}", response_model=IncidentResponse)
+def update_incident(update: IncidentUpdate, incident_id: int, db: Session = Depends(get_db)):
+    statement = select(Incident).where(Incident.id == incident_id)
     incident = db.scalar(statement)
 
-    if incident is None:   
+    if incident is None:
         raise HTTPException(
             status_code=404,
             detail="Incident not found"
@@ -109,4 +90,3 @@ def delete_incident(incident_id: int, db: Session = Depends(get_db)):
     db.commit()
 
     return {"message": "Incident deleted successfully"}
-
